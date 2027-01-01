@@ -432,3 +432,33 @@ func populatedSyncDir(t *testing.T) string {
 	assert.NilError(t, os.WriteFile(filepath.Join(tmpDir, "sub", "data.txt"), []byte("data"), 0o644))
 	return tmpDir
 }
+
+// The root is its own path.Dir, which must not count as the root holding an entry.
+func TestWithoutImpliedDirectories_Root(t *testing.T) {
+	dir := func(name string) archiveEntry {
+		return archiveEntry{header: &tar.Header{Name: name, Typeflag: tar.TypeDir}}
+	}
+	file := func(name string) archiveEntry {
+		return archiveEntry{header: &tar.Header{Name: name, Typeflag: tar.TypeReg}}
+	}
+
+	for _, tc := range []struct {
+		name    string
+		entries []archiveEntry
+		want    []string
+	}{
+		{name: "empty dot", entries: []archiveEntry{dir(".")}, want: []string{"."}},
+		{name: "empty dot slash", entries: []archiveEntry{dir("./")}, want: []string{"./"}},
+		{name: "empty slash", entries: []archiveEntry{dir("/")}, want: []string{"/"}},
+		{name: "dot holding a file", entries: []archiveEntry{dir("./"), file("main.go")}, want: []string{"main.go"}},
+		{name: "slash holding a file", entries: []archiveEntry{dir("/"), file("/main.go")}, want: []string{"/main.go"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var got []string
+			for _, entry := range withoutImpliedDirectories(tc.entries) {
+				got = append(got, entry.header.Name)
+			}
+			assert.DeepEqual(t, got, tc.want)
+		})
+	}
+}

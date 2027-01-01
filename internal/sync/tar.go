@@ -404,7 +404,11 @@ func tarArchive(ops []PathMapping, dropImpliedDirs bool) io.ReadCloser {
 func withoutImpliedDirectories(entries []archiveEntry) []archiveEntry {
 	holdsEntries := make(map[string]bool, len(entries))
 	for _, entry := range entries {
-		holdsEntries[path.Dir(path.Clean(entry.header.Name))] = true
+		name := path.Clean(entry.header.Name)
+		// path.Dir returns the root ("." or "/") as its own parent.
+		if parent := path.Dir(name); parent != name {
+			holdsEntries[parent] = true
+		}
 	}
 	result := make([]archiveEntry, 0, len(entries))
 	for _, entry := range entries {
